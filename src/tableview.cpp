@@ -1,41 +1,46 @@
 #include "tableview.h"
+#include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <cstdint>
+#include <algorithm>
 #include <numeric>
 #include <spdlog/spdlog.h>
 
 namespace
 {
 
-/**
- * @brief Give every bin the size its content asks for, and share whatever `total_size` has left
- *  over in proportion to that -- so the column with the most to show, the project names usually,
- *  keeps the largest part of the slack rather than an equal fifth of it.
- *
- * Content that does not fit at all is not squeezed: the bins keep their full size hint and the
- * view scrolls, which beats cutting every column short.
- */
-[[nodiscard]] std::vector<int> distribute(const int total_size, const std::vector<int>& size_hints)
-{
-  const auto required = std::accumulate(size_hints.begin(), size_hints.end(), 0);
-  if (required >= total_size || required == 0) {
-    return size_hints;
-  }
+/** @brief The column that holds the name: the first one, and the one everything else gives to. */
+constexpr auto name_column = 0;
 
-  const auto surplus = total_size - required;
-  // Hand out the surplus against the running total rather than bin by bin, so the rounding losses
-  // cannot pile up into a gap at the right edge.
-  auto accumulated_hint = 0;
-  auto distributed = 0;
-  std::vector<int> sizes;
-  sizes.reserve(size_hints.size());
-  for (const auto& size_hint : size_hints) {
-    accumulated_hint += size_hint;
-    const auto share = static_cast<int>(static_cast<std::int64_t>(surplus) * accumulated_hint / required) - distributed;
-    distributed += share;
-    sizes.emplace_back(size_hint + share);
+/** @brief How much of a name stays readable before the window gives way rather than the table. */
+constexpr auto readable_name_characters = 20;
+
+/** @brief The width of a name worth reading, in the font the table is drawn in. */
+[[nodiscard]] int readable_name_width(const QFontMetrics& metrics)
+{
+  return readable_name_characters * metrics.averageCharWidth();
+}
+
+/**
+ * @brief The first bin takes whatever `total_size` leaves the others, and gives back what they
+ *  are short of, down to `name_floor`. Every other bin keeps exactly what its content asks for.
+ *
+ * The bins beside the first hold things of a known size -- a date, a time of day, a count of
+ * hours that never reaches three digits -- so slack does them no good and shrinking them only
+ * loses a digit, while a name can use whatever it gets. Past the floor the view scrolls rather
+ * than cutting every name down to nothing.
+ */
+[[nodiscard]] std::vector<int> distribute(const int total_size, const std::vector<int>& size_hints,
+                                          const int name_floor)
+{
+  auto sizes = size_hints;
+  if (sizes.empty()) {
+    return sizes;
   }
+  // Never past what the name itself asks for: a column of short names has nothing to give back.
+  const auto floor = std::min(sizes.front(), name_floor);
+  const auto required = std::accumulate(sizes.begin(), sizes.end(), 0);
+  sizes.front() = std::max(floor, sizes.front() + total_size - required);
   return sizes;
 }
 
@@ -44,6 +49,9 @@ namespace
 TableView::TableView(QWidget* parent) : QTableView(parent)
 {
   horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+  // A cell may need two lines -- the interval that runs past midnight shows both of its dates --
+  // and the row has to grow for the second one to be visible at all.
+  verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
 }
 
 void TableView::setModel(QAbstractItemModel* model)
@@ -65,6 +73,29 @@ void TableView::setModel(QAbstractItemModel* model)
   connect(model, &QAbstractItemModel::columnsRemoved, this, recompute, Qt::QueuedConnection);
 }
 
+int TableView::readable_width() const
+{
+  if (model() == nullptr) {
+    return 0;
+  }
+  // What the table is worth showing at: every column of known content in full, and enough of the
+  // name column to tell two names apart. Deliberately not the widest name there is -- one long
+  // name would turn into a claim on the whole window.
+  const auto minimum_width = horizontalHeader()->minimumSectionSize();
+  auto width = 2 * frameWidth();
+  for (int column = 0; column < model()->columnCount(); ++column) {
+    width += column == ::name_column ? ::readable_name_width(fontMetrics())
+                                     : std::max(minimum_width, sizeHintForColumn(column));
+  }
+  return width;
+}
+
+QSize TableView::minimumSizeHint() const
+{
+  const auto base = QTableView::minimumSizeHint();
+  return {std::max(base.width(), readable_width()), base.height()};
+}
+
 void TableView::update_column_widths()
 {
   if (model() == nullptr) {
@@ -74,11 +105,15 @@ void TableView::update_column_widths()
   const auto column_count = model()->columnCount();
   std::vector<int> size_hints;
   size_hints.reserve(column_count);
+  // The header refuses to make a section narrower than its minimum, so a hint below that one is
+  // not what the column will end up with -- and the surplus has to be measured against what the
+  // columns actually take, or the first one claims space that is already spent.
+  const auto minimum_width = horizontalHeader()->minimumSectionSize();
   for (int i = 0; i < column_count; ++i) {
-    size_hints.emplace_back(sizeHintForColumn(i));
+    size_hints.emplace_back(std::max(minimum_width, sizeHintForColumn(i)));
   }
 
-  const auto sizes = ::distribute(maximumViewportSize().width(), size_hints);
+  const auto sizes = ::distribute(maximumViewportSize().width(), size_hints, ::readable_name_width(fontMetrics()));
   for (int i = 0; i < static_cast<int>(sizes.size()); ++i) {
     setColumnWidth(i, sizes.at(i));
   }

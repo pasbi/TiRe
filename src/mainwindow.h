@@ -39,6 +39,7 @@ public:
 
 protected:
   void closeEvent(QCloseEvent* event) override;
+  void resizeEvent(QResizeEvent* event) override;
 
 Q_SIGNALS:
   void period_changed(Period period);
@@ -53,6 +54,9 @@ private:
   void switch_task();
   void edit_plan_settings();
   void update_window_title();
+
+  /** @brief Drops the panes the window can do without when it is too narrow for all of them. */
+  void update_pane_visibility();
 
   /**
    * @name Persistence failure reporting

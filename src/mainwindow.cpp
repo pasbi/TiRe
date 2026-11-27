@@ -15,6 +15,7 @@
 #include <QCloseEvent>
 #include <QLabel>
 #include <QMessageBox>
+#include <QResizeEvent>
 #include <QStatusBar>
 #include <fmt/chrono.h>
 #include <spdlog/spdlog.h>
@@ -263,6 +264,32 @@ bool MainWindow::can_close()
 void MainWindow::closeEvent(QCloseEvent* event)
 {
   can_close() ? event->accept() : event->ignore();
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event)
+{
+  QMainWindow::resizeEvent(event);
+  update_pane_visibility();
+}
+
+void MainWindow::update_pane_visibility()
+{
+  // The interval table is what the window is for, and the plan summary beside it is narrow and
+  // worth its width at any size, so the tabs are the one pane the window does without. They go
+  // when the splitter has no room left -- the same width the window refuses to be dragged past,
+  // where every pane sits at its bare minimum and the table at a barely readable name.
+  //
+  // Only the tabs, deliberately: with two panes taking turns, hiding one freed the room to bring
+  // the other back, and a drag across that width flickered between the two.
+  auto& splitter = *m_ui->splitter;
+  auto& tabs = *m_ui->tabWidget;
+  const auto needed = splitter.minimumSizeHint().width();
+  if (!tabs.isHidden()) {
+    tabs.setVisible(splitter.width() > needed);
+  } else if (splitter.width() > needed + tabs.minimumSizeHint().width() + splitter.handleWidth()) {
+    // Back only once they fit whole, so that showing them cannot squeeze what is already there.
+    tabs.setVisible(true);
+  }
 }
 
 void MainWindow::next()

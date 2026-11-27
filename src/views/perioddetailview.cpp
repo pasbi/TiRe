@@ -50,10 +50,10 @@ void init_style_option(QStyleOptionViewItem* option, const QModelIndex& index, c
     const auto& [begin, end] = qvariant_cast<DatePair>(data);
     using enum Period::Type;
     const auto format = period_type == Custom || period_type == Year ? "dd.MM." : "ddd, dd.";
-    if (begin == end) {
+    if (begin == end || !end.isValid()) {
       option->text = begin.toString(format);
     } else {
-      option->text = begin.toString(format) + " - " + end.toString(format);
+      option->text = begin.toString(format) + " -" + QChar::LineSeparator + end.toString(format);
     }
   }
   ::init_style_selected(option, index);

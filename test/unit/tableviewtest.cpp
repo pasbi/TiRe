@@ -43,9 +43,10 @@ protected:
     QApplication::processEvents();
   }
 
-  [[nodiscard]] int column_slack(const int column) const
+  /** @brief What a column of known content ends up with: its content, or the header's floor. */
+  [[nodiscard]] int wanted_width(const int column) const
   {
-    return m_view.columnWidth(column) - m_view.sizeHintForColumn(column);
+    return std::max(m_view.horizontalHeader()->minimumSectionSize(), m_view.sizeHintForColumn(column));
   }
 
   QStandardItemModel m_model;
@@ -64,12 +65,18 @@ TEST_F(TableViewTest, EveryColumnIsWideEnoughForItsContent)
   }
 }
 
-TEST_F(TableViewTest, TheWidestColumnTakesTheLargestShareOfTheSlack)
+TEST_F(TableViewTest, TheFirstColumnTakesAllTheSlack)
 {
   show_table(QStringLiteral("A project whose name is far longer than any time of day"));
 
-  EXPECT_GT(column_slack(0), column_slack(1)) << "the column with the most to show must grow the most";
-  EXPECT_GT(m_view.columnWidth(0), m_view.columnWidth(1));
+  auto claimed = 0;
+  for (int column = 1; column < m_model.columnCount(); ++column) {
+    EXPECT_EQ(wanted_width(column), m_view.columnWidth(column))
+        << "column " << column << " shows something of a known size and gains nothing from slack";
+    claimed += m_view.columnWidth(column);
+  }
+  EXPECT_EQ(m_view.maximumViewportSize().width() - claimed, m_view.columnWidth(0))
+      << "everything left over belongs to the name";
 }
 
 TEST_F(TableViewTest, TheColumnsFillTheViewport)
@@ -83,14 +90,49 @@ TEST_F(TableViewTest, TheColumnsFillTheViewport)
   EXPECT_EQ(m_view.maximumViewportSize().width(), total) << "no gap at the right edge";
 }
 
-TEST_F(TableViewTest, ColumnsGrowWhenTheContentDoes)
+TEST_F(TableViewTest, AColumnOfKnownContentGrowsWithIt)
 {
   show_table(QStringLiteral("short"));
-  const auto narrow_width = m_view.columnWidth(0);
+  const auto narrow_width = m_view.columnWidth(1);
+  const auto name_width = m_view.columnWidth(0);
 
-  m_model.setItem(0, 0, new QStandardItem{QStringLiteral("A project whose name is far longer than any time of day")});
+  m_model.setItem(0, 1, new QStandardItem{QStringLiteral("9:00 - 17:00, give or take")});
   QApplication::processEvents();
 
-  EXPECT_GT(m_view.columnWidth(0), narrow_width) << "a longer name must widen its column";
-  EXPECT_GE(m_view.columnWidth(0), m_view.sizeHintForColumn(0));
+  EXPECT_GT(m_view.columnWidth(1), narrow_width) << "longer content must widen its column";
+  EXPECT_LT(m_view.columnWidth(0), name_width) << "and it must come out of the name's slack";
+}
+
+TEST_F(TableViewTest, TheNameShrinksToAReadableWidthAndNoFurther)
+{
+  show_table(QStringLiteral("A project whose name is far longer than any time of day"));
+  auto claimed = 0;
+  for (int column = 1; column < m_model.columnCount(); ++column) {
+    claimed += wanted_width(column);
+  }
+  const auto floor = m_view.readable_width() - claimed - 2 * m_view.frameWidth();
+
+  m_view.resize(m_view.readable_width() / 2, 400);
+  QApplication::processEvents();
+
+  for (int column = 1; column < m_model.columnCount(); ++column) {
+    EXPECT_EQ(wanted_width(column), m_view.columnWidth(column))
+        << "column " << column << " loses a digit by shrinking, so it does not";
+  }
+  EXPECT_EQ(floor, m_view.columnWidth(0)) << "the name gives up space down to a readable width, then stops";
+}
+
+TEST_F(TableViewTest, ALineBreakKeepsTheColumnNarrowAndGrowsTheRow)
+{
+  // How the rare interval that runs past midnight shows both its dates without making every other
+  // row's date column twice as wide as the one date it holds.
+  show_table(QStringLiteral("01.01. - 02.01."));
+  const auto one_line_width = m_view.sizeHintForColumn(0);
+  const auto one_line_height = m_view.rowHeight(0);
+
+  m_model.setItem(0, 0, new QStandardItem{QStringLiteral("01.01. -\n02.01.")});
+  QApplication::processEvents();
+
+  EXPECT_LT(m_view.sizeHintForColumn(0), one_line_width) << "the break must narrow the column";
+  EXPECT_GT(m_view.rowHeight(0), one_line_height) << "the second line must be given room";
 }
