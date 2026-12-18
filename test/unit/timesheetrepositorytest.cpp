@@ -14,6 +14,7 @@
 #include <QTemporaryDir>
 #include <QVariant>
 #include <gtest/gtest.h>
+#include <tuple>
 
 namespace
 {
@@ -30,13 +31,13 @@ protected:
     m_repository = std::make_unique<SqlTimeSheetRepository>(*m_database);
   }
 
-  [[nodiscard]] static Project& add_project(const TimeSheet& time_sheet, const QString& name, const QColor& color)
+  static Project& add_project(const TimeSheet& time_sheet, const QString& name, const QColor& color)
   {
     return time_sheet.project_model().add(std::make_unique<Project>(name, color));
   }
 
-  [[nodiscard]] static Interval& add_interval(const TimeSheet& time_sheet, const Project* project,
-                                              const QDateTime& begin, const QDateTime& end)
+  static Interval& add_interval(const TimeSheet& time_sheet, const Project* project, const QDateTime& begin,
+                                const QDateTime& end)
   {
     auto interval = std::make_unique<Interval>(project);
     interval->swap_begin(begin);
@@ -245,7 +246,7 @@ TEST_F(TimeSheetRepositoryTest, UnaccountableStoredLeaveIsRejectedOnLoad)
   insert_entry(1, QStringLiteral("SICK"), 600);
   insert_entry(2, QStringLiteral("VACATION"), 600);
 
-  EXPECT_THROW(m_repository->load(), DatabaseError);
+  EXPECT_THROW(std::ignore = m_repository->load(), DatabaseError);
 }
 
 TEST_F(TimeSheetRepositoryTest, OverlappingStoredLeaveLoadsFine)

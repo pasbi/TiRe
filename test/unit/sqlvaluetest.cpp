@@ -6,6 +6,7 @@
 #include <QDateTime>
 #include <QVariant>
 #include <gtest/gtest.h>
+#include <tuple>
 
 TEST(SqlValueTest, DateTimeRoundTrip)
 {
@@ -65,8 +66,8 @@ TEST(SqlValueTest, MinutesRoundTripIncludingNegative)
 
 TEST(SqlValueTest, MalformedValuesThrow)
 {
-  EXPECT_THROW(date_time_from_sql(QVariant{QStringLiteral("not a date")}), DatabaseError);
-  EXPECT_THROW(date_from_sql(QVariant{QStringLiteral("not a date")}), DatabaseError);
-  EXPECT_THROW(color_from_sql(QVariant{QStringLiteral("not a color")}), DatabaseError);
-  EXPECT_THROW(minutes_from_sql(QVariant{QStringLiteral("not a number")}), DatabaseError);
+  EXPECT_THROW(std::ignore = date_time_from_sql(QVariant{QStringLiteral("not a date")}), DatabaseError);
+  EXPECT_THROW(std::ignore = date_from_sql(QVariant{QStringLiteral("not a date")}), DatabaseError);
+  EXPECT_THROW(std::ignore = color_from_sql(QVariant{QStringLiteral("not a color")}), DatabaseError);
+  EXPECT_THROW(std::ignore = minutes_from_sql(QVariant{QStringLiteral("not a number")}), DatabaseError);
 }

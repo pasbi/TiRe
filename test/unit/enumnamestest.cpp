@@ -6,6 +6,7 @@
 #include <QString>
 #include <array>
 #include <gtest/gtest.h>
+#include <tuple>
 
 TEST(EnumNamesTest, PeriodTypeRoundTrip)
 {
@@ -42,8 +43,8 @@ TEST(EnumNamesTest, PersistenceNamesAreNotDisplayNames)
 
 TEST(EnumNamesTest, UnknownNameThrows)
 {
-  EXPECT_THROW(period_type_from_db_name(QStringLiteral("nonsense")), DatabaseError);
-  EXPECT_THROW(plan_kind_from_db_name(QStringLiteral("nonsense")), DatabaseError);
+  EXPECT_THROW(std::ignore = period_type_from_db_name(QStringLiteral("nonsense")), DatabaseError);
+  EXPECT_THROW(std::ignore = plan_kind_from_db_name(QStringLiteral("nonsense")), DatabaseError);
   // Case matters: the stored form is upper case.
-  EXPECT_THROW(period_type_from_db_name(QStringLiteral("year")), DatabaseError);
+  EXPECT_THROW(std::ignore = period_type_from_db_name(QStringLiteral("year")), DatabaseError);
 }
