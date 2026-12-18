@@ -58,8 +58,8 @@ target_sources(tire-impl PRIVATE
 
 target_link_libraries(tire-impl PUBLIC Qt6::Core Qt6::Widgets Qt6::Network Qt6::Sql spdlog::spdlog fmt::fmt)
 target_link_libraries(tire PRIVATE tire-impl)
-target_compile_features(tire PUBLIC cxx_std_20)
-target_compile_features(tire-impl PUBLIC cxx_std_20)
+target_compile_features(tire PUBLIC cxx_std_23)
+target_compile_features(tire-impl PUBLIC cxx_std_23)
 target_include_directories(tire-impl PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 add_subdirectory(commands)
