@@ -117,6 +117,10 @@ void TableView::update_column_widths()
   for (int i = 0; i < static_cast<int>(sizes.size()); ++i) {
     setColumnWidth(i, sizes.at(i));
   }
+  // The rows were measured against the widths the columns had before, and a cell wraps at a space
+  // rather than overflow: "10:00 PM" in a column still sized for "9:00 AM" takes two lines, and
+  // nothing measures the row again once the column has grown.
+  resizeRowsToContents();
 }
 
 void TableView::resizeEvent(QResizeEvent* event)

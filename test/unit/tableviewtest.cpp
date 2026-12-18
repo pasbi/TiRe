@@ -111,6 +111,26 @@ TEST_F(TableViewTest, AColumnOfKnownContentGrowsWithIt)
   EXPECT_LT(m_view.columnWidth(0), name_width) << "and it must come out of the name's slack";
 }
 
+TEST_F(TableViewTest, ARowIsMeasuredAgainstTheColumnsItEndsUpWith)
+{
+  // A row is measured when its content changes, the columns are widened for that content only
+  // afterwards. Text that can wrap -- "10:00 PM", where "9:00 AM" stood -- must not leave the row
+  // two lines tall for a column that has room for it by then.
+  show_table(QStringLiteral("short"));
+  const auto one_line_height = m_view.rowHeight(0);
+
+  m_model.setItem(0, 1, new QStandardItem{QStringLiteral("10:00 PM")});
+  QApplication::processEvents();
+  ASSERT_GE(m_view.columnWidth(1), m_view.sizeHintForColumn(1));
+  EXPECT_EQ(one_line_height, m_view.rowHeight(0));
+
+  m_model.insertRow(1, {new QStandardItem{QStringLiteral("short")}, new QStandardItem{QStringLiteral("10:00:00 PM")},
+                        new QStandardItem{QStringLiteral("17:00")}});
+  QApplication::processEvents();
+  ASSERT_GE(m_view.columnWidth(1), m_view.sizeHintForColumn(1));
+  EXPECT_EQ(one_line_height, m_view.rowHeight(1));
+}
+
 TEST_F(TableViewTest, TheNameShrinksToAReadableWidthAndNoFurther)
 {
   show_table(QStringLiteral("A project whose name is far longer than any time of day"));
