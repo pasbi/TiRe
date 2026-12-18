@@ -169,18 +169,6 @@ const QDate& Plan::start() const noexcept
   return m_start;
 }
 
-Period Plan::default_period() const noexcept
-{
-  // Walks to the first day that carries no leave at all, so that the whole-day entry the "add
-  // plan entry" action builds around this period is one add() will actually accept. The last
-  // entry bounds the walk, so it terminates.
-  auto date = Application::current_date_time().date();
-  while (!shares_on(date).empty()) {
-    date = date.addDays(1);
-  }
-  return Period{date, Period::Type::Day};
-}
-
 int Plan::columnCount(const QModelIndex& parent) const
 {
   return parent.isValid() ? 0 : 3;
@@ -240,7 +228,7 @@ bool Plan::add(std::unique_ptr<Entry> entry)
   if (const auto conflict = check_add(*entry); conflict != Conflict::None) {
     // Caution: returning false here destroys `entry`. An AddCommand that hit this would be left
     // holding a dangling reference, so callers must ensure the booking fits first -- see
-    // check_add() and default_period(). Kept loud rather than silent for that reason.
+    // check_add(). Kept loud rather than silent for that reason.
     spdlog::error("Refusing to add {} of {} on {}: it does not fit the leave already booked. The entry is dropped.",
                   entry->share, entry->kind, entry->period);
     return false;
@@ -378,6 +366,25 @@ Period Plan::swap_period(const Entry& entry_ref, Period period)
   return period;
 }
 
+Plan::Booking Plan::swap_booking(const Entry& entry_ref, Booking booking)
+{
+  using std::swap;
+  auto& entry = find_entry(entry_ref);
+  if (check_booking(entry, booking) != Conflict::None) {
+    throw RuntimeError("Failed to change the plan entry because the leave would not fit.");
+  }
+  swap(entry.period, booking.period);
+  swap(entry.kind, booking.kind);
+  swap(entry.share, booking.share);
+  // A reset for the same reason as in swap_period(): the entry generally belongs at another row.
+  beginResetModel();
+  sort();
+  endResetModel();
+  m_repository.update(entry);
+  Q_EMIT plan_changed();
+  return booking;
+}
+
 Plan::Conflict Plan::check(const Entry& candidate, const Entry* const replaced) const
 {
   if (candidate.share <= Share::none() || candidate.share > Share::whole()) {
@@ -411,6 +418,11 @@ Plan::Conflict Plan::check_share(const Entry& entry, const Share share) const
 Plan::Conflict Plan::check_period(const Entry& entry, const Period& period) const
 {
   return check({period, entry.kind, entry.share, entry.id}, &entry);
+}
+
+Plan::Conflict Plan::check_booking(const Entry& entry, const Booking& booking) const
+{
+  return check({booking.period, booking.kind, booking.share, entry.id}, &entry);
 }
 
 std::chrono::minutes Plan::leave_time(const Kind kind, const Period& period, const IntervalModel& interval_model) const

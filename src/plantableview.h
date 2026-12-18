@@ -5,6 +5,8 @@ class PlanTableView : public TableView
 {
 public:
   explicit PlanTableView(QWidget* parent = nullptr);
+  /** @brief Asks for a new entry and adds it; nothing is added unless the dialog is accepted. */
+  void add_entry();
 
 private:
   void open_period_edit(const QModelIndex& index);

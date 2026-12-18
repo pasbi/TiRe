@@ -164,6 +164,21 @@ public:
     EntityId id;
   };
 
+  /**
+   * @brief What an entry books: everything about it but its identity.
+   *
+   * The fields are checked together because they only fit together: half a day may fit where a
+   * whole one does not, so moving an entry and shrinking it one field at a time would have to
+   * pass through a state the plan refuses.
+   */
+  struct Booking
+  {
+    Period period;
+    Kind kind = Kind::Vacation;
+    Share share = Share::whole();
+    [[nodiscard]] friend bool operator==(const Booking&, const Booking&) noexcept = default;
+  };
+
   /** @brief Creates a plan that does not persist anything. */
   explicit Plan();
   explicit Plan(AbstractTimeSheetRepository& repository);
@@ -194,12 +209,6 @@ public:
   [[nodiscard]] std::vector<DayShares> shares_in(const Period& period) const;
   /** @} */
 
-  /**
-   * @brief return a period which is free of leave.
-   *  Return the period of today or of the first later day that carries no leave yet.
-   */
-  [[nodiscard]] Period default_period() const noexcept;
-
   [[nodiscard]] int columnCount(const QModelIndex& parent) const override;
   [[nodiscard]] int rowCount(const QModelIndex& parent) const override;
   [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
@@ -228,19 +237,21 @@ public:
   Kind swap_kind(const Entry& entry, Kind kind);
   Share swap_share(const Entry& entry, Share share);
   Period swap_period(const Entry& entry, Period period);
+  Booking swap_booking(const Entry& entry, Booking booking);
   /** @} */
 
   /**
    * @name Booking checks
    * Whether a change would leave every day of the plan accountable, and if not, why not.
    * check_add() asks about an entry that is not part of the plan yet; the others ask about
-   * replacing one field of an entry that is.
+   * replacing one field of an entry that is, or with check_booking() all of them at once.
    * @{
    */
   [[nodiscard]] Conflict check_add(const Entry& candidate) const;
   [[nodiscard]] Conflict check_kind(const Entry& entry, Kind kind) const;
   [[nodiscard]] Conflict check_share(const Entry& entry, Share share) const;
   [[nodiscard]] Conflict check_period(const Entry& entry, const Period& period) const;
+  [[nodiscard]] Conflict check_booking(const Entry& entry, const Booking& booking) const;
   /** @} */
 
   /**

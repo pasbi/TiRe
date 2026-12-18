@@ -27,6 +27,8 @@ void split_interval(IntervalModel& interval_model, const Interval& interval);
                                                                       Plan::Share share);
 [[nodiscard]] std::unique_ptr<Command> make_modify_plan_period_command(Plan& plan, const Plan::Entry& entry,
                                                                        Period period);
+[[nodiscard]] std::unique_ptr<Command> make_modify_plan_booking_command(Plan& plan, const Plan::Entry& entry,
+                                                                        Plan::Booking booking);
 [[nodiscard]] std::unique_ptr<Command> make_modify_plan_start_command(Plan& plan, QDate start);
 [[nodiscard]] std::unique_ptr<Command> make_modify_plan_overtime_offset_command(Plan& plan,
                                                                                 std::chrono::minutes offset);

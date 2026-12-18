@@ -47,6 +47,12 @@ std::unique_ptr<Command> make_modify_plan_period_command(Plan& plan, const Plan:
   return make_modify_command(plan, period, swapper, [] {});
 }
 
+std::unique_ptr<Command> make_modify_plan_booking_command(Plan& plan, const Plan::Entry& entry, Plan::Booking booking)
+{
+  const auto swapper = [&entry](Plan& p, Plan::Booking b) { return p.swap_booking(entry, b); };
+  return make_modify_command(plan, booking, swapper, [] {});
+}
+
 std::unique_ptr<Command> make_modify_plan_start_command(Plan& plan, QDate start)
 {
   const auto swapper = [](Plan& p, QDate s) { return p.swap_start(s); };

@@ -203,6 +203,33 @@ TEST(PlanTest, undo_period_change_that_reorders)
   EXPECT_EQ(&moved, &plan.entry(0)) << "and the original order should be back";
 }
 
+TEST(PlanTest, a_booking_is_changed_and_undone_as_a_whole)
+{
+  FullTimePlan plan;
+  const QDate christmas_eve{2025, 12, 24};
+  const QDate elsewhere{2025, 12, 29};
+  ASSERT_TRUE(plan.add(::make_entry(christmas_eve, christmas_eve, Plan::Kind::Holiday, ::half())));
+  ASSERT_TRUE(plan.add(::make_entry(elsewhere, elsewhere, Plan::Kind::Sick, Plan::Share::whole())));
+  const auto& moved = plan.entry(1);
+  const Plan::Booking before{.period = moved.period, .kind = moved.kind, .share = moved.share};
+  const Plan::Booking after{
+      .period = Period{christmas_eve, christmas_eve}, .kind = Plan::Kind::Vacation, .share = ::half()};
+
+  // Neither field could go first on its own: a whole day does not fit onto Christmas Eve.
+  using enum Plan::Conflict;
+  EXPECT_EQ(Overbooked, plan.check_period(moved, after.period));
+  EXPECT_EQ(Overbooked, plan.check_booking(moved, {after.period, after.kind, Plan::Share::whole()}));
+  EXPECT_EQ(None, plan.check_booking(moved, after));
+
+  Application::undo_stack().push(make_modify_plan_booking_command(plan, moved, after));
+  EXPECT_EQ(after, (Plan::Booking{moved.period, moved.kind, moved.share}));
+  EXPECT_EQ(Plan::Share::whole(), plan.shares_on(christmas_eve).budget());
+
+  Application::undo_stack().undo();
+  EXPECT_EQ(before, (Plan::Booking{moved.period, moved.kind, moved.share}));
+  EXPECT_EQ(::half(), plan.shares_on(christmas_eve).budget());
+}
+
 TEST(PlanTest, delete_entries_is_undoable)
 {
   FullTimePlan plan;

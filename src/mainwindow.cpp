@@ -91,13 +91,7 @@ MainWindow::MainWindow(std::unique_ptr<TimeSheet> time_sheet)
 
   connect(m_ui->actionAdd_Plan_Entry, &QAction::triggered, this, [this]() {
     m_ui->tabWidget->setCurrentWidget(m_ui->tv_plan->parentWidget());
-    Application::undo_stack().push(
-        make<AddCommand>(m_time_sheet->plan(), std::make_unique<Plan::Entry>(Plan::Entry{
-                                                   // A whole day, which is what default_period()
-                                                   // looks for room for.
-                                                   .period = m_time_sheet->plan().default_period(),
-                                                   .kind = Plan::Kind::Vacation,
-                                               })));
+    m_ui->tv_plan->add_entry();
   });
 
   const auto init_view_action = [this](QAction* action, const Period::Type type) {

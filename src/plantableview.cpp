@@ -2,6 +2,7 @@
 
 #include "application.h"
 #include "combobox.h"
+#include "commands/addremovecommand.h"
 #include "commands/commands.h"
 #include "commands/undostack.h"
 #include "periodedit.h"
@@ -31,7 +32,8 @@ constexpr auto half_day = Plan::Share::from_percent(50);
   case None:
     return {};
   case Overbooked:
-    return QObject::tr("The day would hold more leave than it is long.");
+    return QObject::tr("Together with the leave already booked in that period, this would be more than a whole "
+                       "day. Book a smaller share or pick another period.");
   case MixedSickness:
     return QObject::tr("Your own and your child's sickness cannot share a day, because the hours you missed could "
                        "not be told apart afterwards.");
@@ -39,6 +41,28 @@ constexpr auto half_day = Plan::Share::from_percent(50);
     return QObject::tr("The share must be between 1% and 100% of a day.");
   }
   Q_UNREACHABLE();
+}
+
+/**
+ * @brief Asks for a booking, starting from @p initial, until one passes @p check or the user gives up.
+ * Re-opened after a refusal with what was entered, so a booking that does not fit can be corrected
+ * instead of typed again.
+ */
+template<typename Check> [[nodiscard]] std::optional<Plan::Booking>
+ask_booking(QWidget& parent, const QString& title, const Plan::Booking& initial, const Check& check)
+{
+  PeriodEdit period_edit{&parent};
+  period_edit.setWindowTitle(title);
+  period_edit.set_booking(initial);
+  while (period_edit.exec() == QDialog::Accepted) {
+    const auto booking = period_edit.booking();
+    const auto conflict = check(booking);
+    if (conflict == Plan::Conflict::None) {
+      return booking;
+    }
+    QMessageBox::critical(&period_edit, title, ::conflict_message(conflict));
+  }
+  return std::nullopt;
 }
 
 class KindDelegate : public QStyledItemDelegate
@@ -152,21 +176,33 @@ void PlanTableView::delete_selected_entries()
   delete_plan_entries(plan, selection);
 }
 
+void PlanTableView::add_entry()
+{
+  auto& plan = dynamic_cast<Plan&>(*model());
+  static constexpr auto to_entry = [](const Plan::Booking& booking) {
+    return Plan::Entry{.period = booking.period, .kind = booking.kind, .share = booking.share};
+  };
+  // Validate up front: Plan::add() drops an entry it refuses, which would leave the AddCommand
+  // holding a dangling reference.
+  const auto booking = ::ask_booking(
+      *this, tr("Add plan entry"), {.period = Period{Application::current_date_time().date(), Period::Type::Day}},
+      [&plan](const Plan::Booking& candidate) { return plan.check_add(to_entry(candidate)); });
+  if (booking.has_value()) {
+    Application::undo_stack().push(make<AddCommand>(plan, std::make_unique<Plan::Entry>(to_entry(*booking))));
+  }
+}
+
 void PlanTableView::open_period_edit(const QModelIndex& index)
 {
-  PeriodEdit period_edit;
   auto& plan = dynamic_cast<Plan&>(*model());
   const auto& entry = plan.entry(index.row());
-  period_edit.set_period(entry.period);
-  if (period_edit.exec() != QDialog::Accepted) {
-    return;
-  }
-  const auto period = period_edit.period();
+  const auto current = Plan::Booking{.period = entry.period, .kind = entry.kind, .share = entry.share};
   // Validate up front: pushing a command whose redo() throws would leave the undo stack holding
   // an entry that never applied.
-  if (const auto conflict = plan.check_period(entry, period); conflict != Plan::Conflict::None) {
-    QMessageBox::critical(this, tr("Failed to set period"), ::conflict_message(conflict));
-    return;
+  const auto booking =
+      ::ask_booking(*this, tr("Edit plan entry"), current,
+                    [&plan, &entry](const Plan::Booking& candidate) { return plan.check_booking(entry, candidate); });
+  if (booking.has_value() && *booking != current) {
+    Application::undo_stack().push(make_modify_plan_booking_command(plan, entry, *booking));
   }
-  Application::undo_stack().push(make_modify_plan_period_command(plan, entry, period));
 }
