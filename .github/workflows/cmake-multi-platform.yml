@@ -36,9 +36,9 @@ jobs:
     timeout-minutes: 10
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
 
-    - uses: actions/setup-python@v5
+    - uses: actions/setup-python@v6
       with:
         python-version: '3.12'
 
@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 20
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with:
         submodules: recursive
 
@@ -84,7 +84,7 @@ jobs:
     - name: Pack build tree
       run: tar -c -I zstd -f build-release.tar.zst build
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v6
       with:
         name: build-release
         path: build-release.tar.zst
@@ -101,7 +101,7 @@ jobs:
     steps:
     # No submodules: googletest is already built into the artifact, and the tests read
     # no data from the source tree.
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
 
     # Qt is a shared-library dependency, so the test binaries need it at the same path
     # the build job used. This is a fresh runner, so its system libraries have to be
@@ -112,7 +112,7 @@ jobs:
         arch: linux_gcc_64
         cache: true
 
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v7
       with:
         name: build-release
 
@@ -132,11 +132,11 @@ jobs:
     # Submodules are required here even though the artifact already holds the built
     # gtest libraries: the test translation units include <gtest/gtest.h>, and those
     # headers only exist in the submodule's source tree.
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with:
         submodules: recursive
 
-    - uses: actions/setup-python@v5
+    - uses: actions/setup-python@v6
       with:
         python-version: '3.12'
 
@@ -157,7 +157,7 @@ jobs:
     # For compile_commands.json, for the ui_*.h and moc sources AUTOUIC/AUTOMOC generate,
     # and for the fmt and spdlog headers FetchContent placed under build/_deps --
     # clang-tidy cannot parse the widget classes without them.
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v7
       with:
         name: build-release
 
@@ -172,7 +172,7 @@ jobs:
     timeout-minutes: 30
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with:
         submodules: recursive
 
@@ -197,7 +197,7 @@ jobs:
     # binaries; a .exe carries no such bit, so zip is lossless here. It also avoids
     # depending on which tar is first on PATH -- the image has both bsdtar and GNU tar,
     # and they disagree about how a compression program is spelled.
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v6
       with:
         name: build-windows
         path: build
@@ -212,7 +212,7 @@ jobs:
     steps:
     # No submodules, matching the Linux test job: gtest is already built into the
     # artifact and the tests read nothing from the source tree.
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
 
     # For the Qt DLLs the test binaries link against. Windows has no RPATH, so they are
     # found through PATH, which the action puts QT_ROOT_DIR/bin on.
@@ -222,7 +222,7 @@ jobs:
         arch: win64_msvc2022_64
         cache: true
 
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v7
       with:
         name: build-windows
         path: build
