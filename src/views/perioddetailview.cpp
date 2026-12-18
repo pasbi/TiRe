@@ -44,6 +44,18 @@ void init_style_selected(QStyleOptionViewItem* option, const QModelIndex& index)
   }
 }
 
+/**
+ * @brief @p text with its spaces made non-breaking, so that it stays on one line.
+ *
+ * The table wraps a cell at any space once its column is a pixel too narrow, and a column sized
+ * to its content is exactly that close: how much room a style reserves around the text differs
+ * between measuring a cell and laying it out, and on Windows a single date ended up on two lines.
+ */
+[[nodiscard]] QString unbreakable(QString text)
+{
+  return text.replace(QChar::Space, QChar::Nbsp);
+}
+
 void init_style_option(QStyleOptionViewItem* option, const QModelIndex& index, const Period::Type period_type)
 {
   if (const auto data = index.data(Qt::DisplayRole); data.typeId() == qMetaTypeId<DatePair>()) {
@@ -51,9 +63,11 @@ void init_style_option(QStyleOptionViewItem* option, const QModelIndex& index, c
     using enum Period::Type;
     const auto format = period_type == Custom || period_type == Year ? "dd.MM." : "ddd, dd.";
     if (begin == end || !end.isValid()) {
-      option->text = begin.toString(format);
+      option->text = ::unbreakable(begin.toString(format));
     } else {
-      option->text = begin.toString(format) + " -" + QChar::LineSeparator + end.toString(format);
+      // The one place a date cell may break: between its two dates.
+      option->text =
+          ::unbreakable(begin.toString(format) + " -") + QChar::LineSeparator + ::unbreakable(end.toString(format));
     }
   }
   ::init_style_selected(option, index);

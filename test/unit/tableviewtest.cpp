@@ -58,6 +58,14 @@ protected:
 TEST_F(TableViewTest, EveryColumnIsWideEnoughForItsContent)
 {
   show_table(QStringLiteral("A project whose name is far longer than any time of day"));
+  // Room for all of it whatever font the platform draws in: a view too narrow for the name cuts
+  // it short on purpose, which is a different test.
+  auto wanted = 0;
+  for (int column = 0; column < m_model.columnCount(); ++column) {
+    wanted += wanted_width(column);
+  }
+  m_view.resize(2 * wanted, 400);
+  QApplication::processEvents();
 
   for (int column = 0; column < m_model.columnCount(); ++column) {
     EXPECT_GE(m_view.columnWidth(column), m_view.sizeHintForColumn(column))
